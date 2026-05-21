@@ -5,7 +5,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 
 	"gogate/internal/config"
@@ -30,6 +29,8 @@ func TestProxyForwardsHeadersAndPath(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "http://gateway/api/users", nil)
+	req.Host = "gateway.example:8080"
+	req.Header.Set("X-Forwarded-For", "10.0.0.1")
 	req.RemoteAddr = "127.0.0.1:12345"
 	rec := httptest.NewRecorder()
 
@@ -38,11 +39,21 @@ func TestProxyForwardsHeadersAndPath(t *testing.T) {
 		t.Fatalf("expected 200, got %d", rec.Code)
 	}
 
-	body, _ := io.ReadAll(rec.Body)
-	if !strings.Contains(string(body), "\"path\":\"/api/users\"") {
-		t.Fatalf("expected upstream path, got %s", body)
+	var body map[string]string
+	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
+		t.Fatalf("decode response: %v", err)
 	}
-	if !strings.Contains(string(body), "\"x-gw\":\"go-api-gateway\"") {
-		t.Fatalf("expected gateway header, got %s", body)
+
+	if got := body["path"]; got != "/api/users" {
+		t.Fatalf("expected upstream path /api/users, got %q", got)
+	}
+	if got := body["x-gw"]; got != "go-api-gateway" {
+		t.Fatalf("expected gateway header, got %q", got)
+	}
+	if got := body["x-host"]; got != "gateway.example:8080" {
+		t.Fatalf("expected forwarded host gateway.example:8080, got %q", got)
+	}
+	if got := body["x-for"]; got != "10.0.0.1, 127.0.0.1" {
+		t.Fatalf("expected forwarded for chain %q, got %q", "10.0.0.1, 127.0.0.1", got)
 	}
 }

@@ -5,11 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
-	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
-	"strings"
 	"sync"
 
 	"gogate/internal/config"
@@ -49,7 +47,6 @@ func (f *Factory) ProxyFor(route config.RouteConfig) (*httputil.ReverseProxy, er
 		req.Host = target.Host
 		req.Header.Set("X-Gateway", "go-api-gateway")
 		req.Header.Set("X-Forwarded-Host", originalHost)
-		appendForwardedFor(req)
 	}
 	proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
 		f.logger.Warn("reverse proxy error", "route", route.Name, "target", route.Target, "error", err)
@@ -67,23 +64,6 @@ func (f *Factory) ProxyFor(route config.RouteConfig) (*httputil.ReverseProxy, er
 	}
 	f.proxies[route.Name] = proxy
 	return proxy, nil
-}
-
-func appendForwardedFor(req *http.Request) {
-	clientIP, _, err := net.SplitHostPort(req.RemoteAddr)
-	if err != nil {
-		clientIP = req.RemoteAddr
-	}
-	if clientIP == "" {
-		return
-	}
-
-	prior := req.Header.Get("X-Forwarded-For")
-	if prior == "" {
-		req.Header.Set("X-Forwarded-For", clientIP)
-		return
-	}
-	req.Header.Set("X-Forwarded-For", strings.Join([]string{prior, clientIP}, ", "))
 }
 
 func writeJSONError(w http.ResponseWriter, status int, message string) {
