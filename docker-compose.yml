@@ -1,0 +1,31 @@
+services:
+  gateway:
+    build: .
+    command: ["-config", "configs/gateway.docker.yaml"]
+    ports:
+      - "8080:8080"
+    depends_on:
+      - user-service
+      - order-service
+      - public-service
+
+  user-service:
+    build: .
+    entrypoint: ["/app/backend"]
+    command: ["-addr", ":9001", "-name", "user-service"]
+    expose:
+      - "9001"
+
+  order-service:
+    build: .
+    entrypoint: ["/app/backend"]
+    command: ["-addr", ":9002", "-name", "order-service"]
+    expose:
+      - "9002"
+
+  public-service:
+    build: .
+    entrypoint: ["/app/backend"]
+    command: ["-addr", ":9003", "-name", "public-service"]
+    expose:
+      - "9003"
